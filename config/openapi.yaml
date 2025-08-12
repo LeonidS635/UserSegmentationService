@@ -1,0 +1,651 @@
+openapi: 3.0.3
+info:
+  title: User Segments Service API
+  description: |
+    Сервис для управления пользователями и сегментами.
+    Позволяет создавать, редактировать и удалять сегменты,
+    а также управлять принадлежностью пользователей к сегментам.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8081
+
+paths:
+  /segments:
+    get:
+      summary: Получить список всех сегментов
+      description: Возвращает список всех существующих сегментов с их параметрами
+      tags:
+        - Segments
+      parameters:
+        - name: all
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Если `true`, то возвращает все сегменты (параметры `page` и `limit` игнорируются)
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Номер страницы
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Количество сегментов на странице
+      responses:
+        '200':
+          description: Успешное получение списка сегментов
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  segments:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Segment'
+                  page:
+                    type: integer
+                  limit:
+                    type: integer
+                  total:
+                    type: integer
+              example:
+                segments:
+                  - name: "MAIL_VOICE_MESSAGES"
+                    description: "Голосовые сообщения в почте"
+                    created_at: "2024-01-15T10:30:00Z"
+                    updated_at: "2024-01-15T10:30:00Z"
+                  - name: "CLOUD_DISCOUNT_30"
+                    description: "Скидка 30% на подписку в облаке"
+                    created_at: "2024-01-16T14:20:00Z"
+                    updated_at: "2024-01-16T14:20:00Z"
+                total: 2
+        '500':
+          description: Внутренняя ошибка сервера
+
+    post:
+      summary: Создать новый сегмент
+      description: Создает новый сегмент с указанным именем и описанием
+      tags:
+        - Segments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - description
+              properties:
+                name:
+                  type: string
+                  description: Уникальное название сегмента
+                  minLength: 1
+                  maxLength: 100
+                  example: "MAIL_GPT"
+                description:
+                  type: string
+                  description: Описание сегмента
+                  minLength: 1
+                  maxLength: 500
+                  example: "Использование GPT в письмах"
+            example:
+              name: "MAIL_GPT"
+              description: "Использование GPT в письмах"
+      responses:
+        '201':
+          description: Сегмент успешно создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Segment'
+              example:
+                name: "MAIL_GPT"
+                description: "Использование GPT в письмах"
+                created_at: "2025-01-01T09:15:00Z"
+                updated_at: "2025-01-01T09:15:00Z"
+        '400':
+          description: Некорректный запрос
+        '409':
+          description: Сегмент с таким именем уже существует
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /segments/{segment_name}:
+    get:
+      summary: Получить информацию о сегменте
+      description: Возвращает подробную информацию о конкретном сегменте
+      tags:
+        - Segments
+      parameters:
+        - $ref: '#/components/parameters/SegmentName'
+      responses:
+        '200':
+          description: Информация о сегменте
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Segment'
+        '404':
+          description: Сегмент не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+    put:
+      summary: Обновить сегмент
+      description: Обновляет описание существующего сегмента
+      tags:
+        - Segments
+      parameters:
+        - $ref: '#/components/parameters/SegmentName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - description
+              properties:
+                description:
+                  type: string
+                  description: Новое описание сегмента
+                  minLength: 1
+                  maxLength: 1000
+                  example: "Обновленное описание сегмента"
+            example:
+              description: "Обновленное описание для использования GPT в письмах"
+      responses:
+        '204':
+          description: Сегмент успешно обновлен
+        '400':
+          description: Некорректный запрос
+        '404':
+          description: Сегмент не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+    delete:
+      summary: Удалить сегмент
+      description: Удаляет сегмент и все связи пользователей с этим сегментом
+      tags:
+        - Segments
+      parameters:
+        - $ref: '#/components/parameters/SegmentName'
+      responses:
+        '204':
+          description: Сегмент успешно удален
+        '404':
+          description: Сегмент не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /segments/{segment_name}/assign/users:
+    post:
+      summary: Назначить сегмент конкретным пользователям
+      description: Назначает сегмент конкретным пользователям по их ID
+      tags:
+        - Segments
+      parameters:
+        - $ref: '#/components/parameters/SegmentName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - user_ids
+              properties:
+                user_ids:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 1
+                  description: Список ID пользователей для назначения
+                  example: [ 1001, 1002, 1003 ]
+            examples:
+              specific_users:
+                summary: Назначение конкретным пользователям
+                value:
+                  user_ids: [ 1001, 1002, 1003 ]
+      responses:
+        '200':
+          description: Сегмент успешно назначен
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assigned_users_count:
+                    type: integer
+                    description: Количество пользователей, которым назначен сегмент
+              example:
+                assigned_users_count: 1500
+        '400':
+          description: Некорректный запрос
+        '404':
+          description: Сегмент не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /segments/{segment_name}/assign/percentage:
+    post:
+      summary: Назначить сегмент случайным пользователям
+      description: Назначает сегмент случайным образом
+      tags:
+        - Segments
+      parameters:
+        - $ref: '#/components/parameters/SegmentName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - percentage
+              properties:
+                percentage:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: Процент пользователей для случайного назначения
+                  example: 30
+      responses:
+        '200':
+          description: Сегмент успешно назначен
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assigned_users_count:
+                    type: integer
+                    description: Количество пользователей, которым назначен сегмент
+              example:
+                assigned_users_count: 1500
+        '400':
+          description: Некорректный запрос
+        '404':
+          description: Сегмент не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /segments/{segment_name}/users:
+    get:
+      summary: Получить пользователей сегмента
+      description: Возвращает список пользователей, принадлежащих к сегменту
+      tags:
+        - Segments
+      parameters:
+        - $ref: '#/components/parameters/SegmentName'
+        - name: all
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Если `true`, то возвращает все сегменты (параметры `page` и `limit` игнорируются)
+        - name: page
+          in: query
+          description: Номер страницы
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: Количество пользователей на странице
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 100
+      responses:
+        '200':
+          description: Список пользователей сегмента
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user_ids:
+                    type: array
+                    items:
+                      type: integer
+                  page:
+                    type: integer
+                  limit:
+                    type: integer
+                  total:
+                    type: integer
+                example:
+                  user_ids: [ 1001, 1002, 1003 ]
+                  page: 1
+                  limit: 10
+                  total: 3
+        '404':
+          description: Сегмент не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+    delete:
+      summary: Удалить пользователей из сегмента
+      description: Удаляет пользователей из указанного сегмента
+      tags:
+        - Segments
+      parameters:
+        - $ref: '#/components/parameters/SegmentName'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_ids:
+                  type: array
+                  items:
+                    type: integer
+                  description: Список id пользователей (если список пустой --- удаляются все пользователи)
+            example:
+              user_ids: [ 1001, 1002, 1003 ]
+      responses:
+        '200':
+          description: Пользователи успешно удалены из сегмента
+        '404':
+          description: Сегмент не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /users:
+    get:
+      summary: Получить список пользователей
+      description: Возвращает список всех пользователей с пагинацией
+      tags:
+        - Users
+      parameters:
+        - name: all
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Если `true`, то возвращает всех пользователей (параметры `page` и `limit` игнорируются)
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Номер страницы
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Количество пользователей на странице
+      responses:
+        '200':
+          description: Список пользователей
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+                  page:
+                    type: integer
+                  limit:
+                    type: integer
+                  total:
+                    type: integer
+        '500':
+          description: Внутренняя ошибка сервера
+
+    post:
+      summary: Добавить нового пользователя
+      description: Добавляет нового пользователя
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - id
+              properties:
+                id:
+                  type: integer
+                  description: ID пользователя
+                  example: 1001
+      responses:
+        '201':
+          description: Пользователь успешно добавлен
+        '400':
+          description: Некорректный запрос
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /users/{user_id}:
+    delete:
+      summary: Удалить пользователя
+      description: Удаляет пользователя
+      tags:
+        - Users
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '204':
+          description: Пользователь успешно удалён
+        '400':
+          description: Некорректный запрос
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /users/{user_id}/segments:
+    get:
+      summary: Получить сегменты пользователя
+      description: Возвращает список всех сегментов, к которым принадлежит пользователь
+      tags:
+        - Users
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: all
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Если `true`, то возвращает все сегменты (параметры `page` и `limit` игнорируются)
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Номер страницы
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Количество сегментов на странице
+      responses:
+        '200':
+          description: Список сегментов пользователя
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  segments:
+                    type: array
+                    items:
+                      type: string
+                  page:
+                    type: integer
+                  limit:
+                    type: integer
+                  total:
+                    type: integer
+              example:
+                segments: [ "MAIL_VOICE_MESSAGES", "CLOUD_DISCOUNT_30" ]
+                page: 1
+                limit: 10
+                total: 2
+        '404':
+          description: Пользователь не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+    post:
+      summary: Добавить пользователя в сегменты
+      description: Добавляет пользователя в указанные сегменты
+      tags:
+        - Users
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - segments
+              properties:
+                segments:
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                  description: Список названий сегментов
+                  example: [ "MAIL_GPT", "CLOUD_DISCOUNT_30" ]
+            example:
+              segments: [ "MAIL_GPT", "CLOUD_DISCOUNT_30" ]
+      responses:
+        '204':
+          description: Пользователь успешно добавлен в сегменты
+        '400':
+          description: Некорректный запрос
+        '404':
+          description: Пользователь или один из сегментов не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+    delete:
+      summary: Удалить пользователя из сегментов
+      description: Удаляет пользователя из указанных сегментов
+      tags:
+        - Users
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - segments
+              properties:
+                segments:
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                  description: Список названий сегментов для удаления (если список пустой --- пользователь удаляется из всех сегментов)
+                  example: [ "MAIL_VOICE_MESSAGES" ]
+            example:
+              segments: [ "MAIL_VOICE_MESSAGES" ]
+      responses:
+        '200':
+          description: Пользователь успешно удален из сегментов
+        '400':
+          description: Некорректный запрос
+        '404':
+          description: Пользователь не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+components:
+  parameters:
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      description: Идентификатор пользователя
+      schema:
+        type: integer
+        minimum: 1
+      example: 1001
+
+    SegmentName:
+      name: segment_name
+      in: path
+      required: true
+      description: Название сегмента
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+      example: "MAIL_GPT"
+
+  schemas:
+    Segment:
+      type: object
+      required:
+        - name
+        - description
+        - created_at
+        - updated_at
+      properties:
+        name:
+          type: string
+          description: Уникальное название сегмента
+          example: "MAIL_VOICE_MESSAGES"
+        description:
+          type: string
+          description: Описание сегмента
+          maxLength: 1000
+          example: "Голосовые сообщения в почте"
+        created_at:
+          type: string
+          format: date-time
+          description: Дата и время создания сегмента
+        updated_at:
+          type: string
+          format: date-time
+          description: Дата и время последнего обновления сегмента
+
+    User:
+      type: object
+      properties:
+        user_id:
+          type: integer
+          description: Идентификатор пользователя
+          minimum: 1
+          example: 1001
+
+security:
+  - ApiKeyAuth: [ ]
+
+tags:
+  - name: Segments
+    description: Операции с сегментами
+  - name: Users
+    description: Операции с пользователями
